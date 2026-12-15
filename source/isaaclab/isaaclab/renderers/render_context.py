@@ -351,14 +351,21 @@ class RenderContext:
 
         self.update_scene_state(physics_step_count)
 
-        groups: dict[int, tuple[BaseRenderer, list[tuple[str, CameraData]]]] = {}
-        for renderer, render_data, camera_data in requests:
-            groups.setdefault(id(renderer), (renderer, []))[1].append((render_data, camera_data))
+        if len(requests) == 1:
+            renderer, path, data = requests[0]
+            renderer.render(path)
+            renderer.read_output(path, data)
+            return
 
-        for renderer, cameras in groups.values():
-            renderer.render(*(render_data for render_data, _ in cameras))
-            for render_data, camera_data in cameras:
-                renderer.read_output(render_data, camera_data)
+        groups: dict[int, list[tuple[BaseRenderer, str, CameraData]]] = {}
+        for request in requests:
+            groups.setdefault(id(request[0]), []).append(request)
+
+        for cameras in groups.values():
+            renderer, _, _ = cameras[0]
+            renderer.render(*[path for _, path, _ in cameras])
+            for _, path, data in cameras:
+                renderer.read_output(path, data)
 
     def reset_stage_prepare_flag(self) -> None:
         """Allow :meth:`ensure_prepare_stage` to run ``prepare_stage`` again (e.g. a new USD stage)."""
